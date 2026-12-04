@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id           String  @id @default(uuid()) @db.Uuid
+  name         String  @db.VarChar(250)
+  description  String? @db.Text
+  priceInCents Int     @map("price_in_cents")
+  active       Boolean @default(true)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  orderItems OrderItem[]
+
+  @@map("products")
+}
+
+enum OrderStatus {
+  AWAITING_PAYMENT
+  PAID
+  CANCELED
+  REFUNDED
+}
+
+model Order {
+  id            String  @id @default(uuid()) @db.Uuid
+  customerName  String  @map("customer_name") @db.VarChar(150)
+  customerEmail String? @map("customer_email") @db.VarChar(255)
+  totalInCents  Int     @map("total_in_cents")
+
+  status OrderStatus @default(AWAITING_PAYMENT)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  items    OrderItem[]
+  payments Payment[]
+
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String @id @default(uuid()) @db.Uuid
+  orderId   String @map("order_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+
+  quantity         Int
+  unitPriceInCents Int @map("unit_price_in_cents")
+
+  order   Order   @relation(fields: [orderId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@unique([orderId, productId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+enum PaymentStatus {
+  PROCESSING
+  PENDING
+  APPROVED
+  DECLINED
+  FAILED
+  UNKNOWN
+  CANCELED
+  REFUNDED
+  EXPIRED
+}
+
+enum PaymentMethod {
+  PIX
+}
+
+enum PaymentProvider {
+  JUNTOSEFAZ
+}
+
+model Payment {
+  id      String @id @default(uuid()) @db.Uuid
+  orderId String @map("order_id") @db.Uuid
+
+  gatewayId      String? @unique @map("gateway_id")
+  idempotencyKey String  @unique @map("idempotency_key")
+
+  amountInCents Int    @map("amount_in_cents")
+  currency      String @default("BRL") @db.VarChar(3)
+
+  method   PaymentMethod   @default(PIX)
+  provider PaymentProvider @default(JUNTOSEFAZ)
+  status   PaymentStatus   @default(PROCESSING)
+
+  gatewayStatus String? @map("gateway_status")
+  pixCode       String? @map("pix_code") @db.Text
+  simulated     Boolean @default(true)
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  paidAt    DateTime? @map("paid_at")
+
+  order   Order            @relation(fields: [orderId], references: [id])
+  history PaymentHistory[]
+
+  @@index([orderId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("payments")
+}
+
+model PaymentHistory {
+  id        String @id @default(uuid()) @db.Uuid
+  paymentId String @map("payment_id") @db.Uuid
+
+  previousStatus PaymentStatus? @map("previous_status")
+  newStatus      PaymentStatus  @map("new_status")
+
+  description String? @db.Text
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@index([paymentId, createdAt])
+  @@map("payment_history")
+}
