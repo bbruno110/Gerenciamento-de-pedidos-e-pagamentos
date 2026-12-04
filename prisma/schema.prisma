@@ -76,11 +76,11 @@ enum PaymentStatus {
 }
 
 enum PaymentMethod {
-  PIX
+  CARD
 }
 
 enum PaymentProvider {
-  JUNTOSEFAZ
+  STRIPE
 }
 
 model Payment {
@@ -93,12 +93,11 @@ model Payment {
   amountInCents Int    @map("amount_in_cents")
   currency      String @default("BRL") @db.VarChar(3)
 
-  method   PaymentMethod   @default(PIX)
-  provider PaymentProvider @default(JUNTOSEFAZ)
+  method   PaymentMethod   @default(CARD)
+  provider PaymentProvider @default(STRIPE)
   status   PaymentStatus   @default(PROCESSING)
 
   gatewayStatus String? @map("gateway_status")
-  pixCode       String? @map("pix_code") @db.Text
   simulated     Boolean @default(true)
 
   createdAt DateTime  @default(now()) @map("created_at")
