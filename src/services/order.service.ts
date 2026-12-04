@@ -1,6 +1,6 @@
 import { createOrderInput } from "../schemas/order.schema";
 import { AppError } from "../errors/app.error";
-import { OrderRepository } from "../controllers/order.controller";
+import { OrderRepository } from "../repositories/order.repository";
 
 export class OrderService {
 
