@@ -8,6 +8,13 @@ export interface ReservePaymentData {
     paymentMethodId: string;
 }
 
+export interface CompletePaymentData {
+    status: PaymentStatus;
+    gatewayId: string | null;
+    gatewayStatus: string | null;
+    description: string;
+}
+
 export class PaymentRepository {
 
     async reserve(data: ReservePaymentData) {
@@ -58,6 +65,17 @@ export class PaymentRepository {
                         "Pedido não está disponível para pagamento",
                         409,
                         "ORDER_NOT_PAYABLE"
+                    );
+                }
+
+                if (
+                    order.totalInCents < 50 ||
+                    order.totalInCents > 99999999
+                ) {
+                    throw new AppError(
+                        "Valor do pedido fora do limite permitido",
+                        422,
+                        "INVALID_PAYMENT_AMOUNT"
                     );
                 }
 
@@ -123,6 +141,78 @@ export class PaymentRepository {
 
             throw error;
         }
+    }
+
+    async complete(id: string, data: CompletePaymentData) {
+
+        return prisma.$transaction(async (tx) => {
+
+            const payment = await tx.payment.findUnique({
+                where: { id }
+            });
+
+            if (!payment) {
+                throw new AppError(
+                    "Pagamento não encontrado",
+                    404,
+                    "PAYMENT_NOT_FOUND"
+                );
+            }
+
+            if (payment.status !== PaymentStatus.PROCESSING) {
+                throw new AppError(
+                    "Pagamento já processado",
+                    409,
+                    "PAYMENT_ALREADY_PROCESSED"
+                );
+            }
+
+            const updatedPayment = await tx.payment.update({
+                where: {
+                    id,
+                    status: PaymentStatus.PROCESSING
+                },
+                data: {
+                    status: data.status,
+                    gatewayId: data.gatewayId,
+                    gatewayStatus: data.gatewayStatus,
+
+                    paidAt: data.status === PaymentStatus.APPROVED
+                        ? new Date()
+                        : null,
+
+                    history: {
+                        create: {
+                            previousStatus: payment.status,
+                            newStatus: data.status,
+                            description: data.description
+                        }
+                    }
+                },
+                include: {
+                    history: {
+                        orderBy: {
+                            createdAt: "asc"
+                        }
+                    }
+                }
+            });
+
+            if (data.status === PaymentStatus.APPROVED) {
+
+                await tx.order.update({
+                    where: {
+                        id: payment.orderId,
+                        status: OrderStatus.AWAITING_PAYMENT
+                    },
+                    data: {
+                        status: OrderStatus.PAID
+                    }
+                });
+            }
+
+            return updatedPayment;
+        });
     }
 
     async findById(id: string) {
