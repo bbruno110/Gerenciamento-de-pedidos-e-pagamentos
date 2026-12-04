@@ -87,8 +87,9 @@ model Payment {
   id      String @id @default(uuid()) @db.Uuid
   orderId String @map("order_id") @db.Uuid
 
-  gatewayId      String? @unique @map("gateway_id")
-  idempotencyKey String  @unique @map("idempotency_key")
+  gatewayId       String? @unique @map("gateway_id")
+  idempotencyKey  String  @unique @map("idempotency_key")
+  paymentMethodId String? @map("payment_method_id")
 
   amountInCents Int    @map("amount_in_cents")
   currency      String @default("BRL") @db.VarChar(3)
